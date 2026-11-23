@@ -58,6 +58,7 @@ export interface ProjectCloneHooks {
   readonly createProject: (input: {
     readonly projectId: ProjectId;
     readonly title: string;
+    readonly tags?: ReadonlyArray<string> | undefined;
     readonly workspaceRoot: string;
     readonly createdAt: string;
   }) => Effect.Effect<void, OrchestrationDispatchCommandError | ProjectConflictError>;
@@ -340,6 +341,7 @@ export const make = Effect.gen(function* () {
             .createProject({
               projectId: input.projectId,
               title: input.title,
+              tags: input.tags,
               workspaceRoot: prepared.destinationPath,
               createdAt: input.createdAt,
             })

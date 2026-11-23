@@ -2972,6 +2972,7 @@ export const layerWsRpc = (
                   title: project.title,
                   workspaceRoot: project.workspaceRoot,
                   createWorkspaceRootIfMissing: true,
+                  tags: project.tags,
                 })
                 .pipe(
                   Effect.asVoid,

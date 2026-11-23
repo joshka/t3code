@@ -1,6 +1,13 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m } from "../i18n/messages";
+import {
+  filterGroupsByTags,
+  projectGroupTags,
+  type ProjectTagFilter,
+} from "@t3tools/client-runtime/state/project-tags";
+import { useApplyTagFilter, useProjectTagFilter } from "../hooks/useProjectTagFilter";
+import { SidebarTagFilter } from "./sidebar/SidebarTagFilter";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -75,6 +82,7 @@ import {
   FolderPlusIcon,
   PlusIcon,
   SettingsIcon,
+  TagIcon,
 } from "lucide-react";
 import {
   useEffect,
@@ -1096,7 +1104,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // A scope whose project is gone reads as all projects once every snapshot has
   // loaded. The stored keys are left alone, so the scope returns with its project.
   // An archived project's scope reads as all projects, matching the menu.
-  const scopeGroups = pickableProjectGroups(projectGroups);
+  const threads = useQuietThreadShells();
+  const openGroups = pickableProjectGroups(projectGroups);
+  const { tags: projectTags, filter: tagFilter } = useProjectTagFilter(projectGroups);
+  const applyTagFilter = useApplyTagFilter(projectGroups);
+  const setTagFilter = (filter: ProjectTagFilter) => {
+    applyTagFilter(filter);
+    scrollSidebarToTop(sidebarContentRef.current);
+  };
+  const scopeGroups = filterGroupsByTags(openGroups, tagFilter);
+  const scopeGroupKeys = new Set(scopeGroups.map((project) => project.projectKey));
   const archivedProjectKeys = new Set(
     projectGroups.filter((project) => project.archived).map((project) => project.projectKey),
   );
@@ -1105,7 +1122,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keys: persistedProjectScopeKeys,
     settings: projectGroupingSettings,
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
-  }).filter((key) => !archivedProjectKeys.has(key));
+  }).filter(
+    (key) => !archivedProjectKeys.has(key) && (tagFilter.length === 0 || scopeGroupKeys.has(key)),
+  );
   const chosenProjectGroups = scopeGroups.filter((project) =>
     chosenProjectScopeKeys.includes(project.projectKey),
   );
@@ -1119,7 +1138,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
-  const threads = useQuietThreadShells();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1152,7 +1170,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     findThread: (key) => threads.find((candidate) => threadShellKey(candidate) === key),
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
-  const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
+  const projectScopeKey =
+    projectScopeKeys.length > 0
+      ? projectScopeKeys.join("\n")
+      : tagFilter.length > 0
+        ? `tags:${tagFilter.join(",")}`
+        : null;
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
@@ -1180,7 +1203,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   // Pinning from a row keeps rows in place while the menu is open.
   const projectScopeItems = useOrderWhileOpen(
-    lookupProjectScopeItems,
+    tagFilter.length === 0
+      ? lookupProjectScopeItems
+      : lookupProjectScopeItems.filter(
+          (item) => scopeGroupKeys.has(item.value) || !projectGroupByScopeKey.has(item.value),
+        ),
     (item) => item.value,
     projectScopeMenuState.open,
   );
@@ -1193,17 +1220,36 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items: projectScopeItems,
     query: projectScopeMenuState.query,
     matches: (item, query) =>
-      projectScopeFilter.contains(item, query, (candidate) => candidate.label),
+      projectScopeFilter.contains(item, query, (candidate) => {
+        const group = projectGroupByScopeKey.get(candidate.value);
+        return [candidate.label, ...(group ? projectGroupTags(group) : [])].join(" ");
+      }),
   });
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
-  const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
+  // Tags stay put when a route opens a thread outside them; only a project choice widens.
+  const tagScopedProjectKeys =
+    tagFilter.length === 0
+      ? null
+      : new Set(
+          scopeGroups.flatMap((project) =>
+            project.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+          ),
+        );
+  const scopedProjectKeys =
+    (revealWidensScope ? null : chosenScopeProjectKeys) ?? tagScopedProjectKeys;
   const threadSearch = useThreadSearch(
     connectedEnvironmentIds,
     threadSearchQuery,
-    scopedProjectGroups.length === 0
-      ? {}
-      : { projectIds: scopedProjectRefs.map((projectRef) => projectRef.projectId) },
+    scopedProjectGroups.length > 0
+      ? { projectIds: scopedProjectRefs.map((projectRef) => projectRef.projectId) }
+      : tagFilter.length > 0
+        ? {
+            projectIds: scopeGroups.flatMap((project) =>
+              project.memberProjectRefs.map((projectRef) => projectRef.projectId),
+            ),
+          }
+        : {},
   );
   const routeDraftIdForRows = routeTarget?.kind === "draft" ? routeTarget.draftId : null;
   const draftTerminalLabels = useDraftTerminalLabels();
@@ -1365,7 +1411,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     folderGroups: boringSidebarEnabled
       ? scopedProjectGroups.length === 0
         ? // An archived project keeps a folder for its active threads, below the rest.
-          [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
+          [
+            ...scopeGroups,
+            ...filterGroupsByTags(
+              projectGroups.filter((project) => project.archived),
+              tagFilter,
+            ),
+          ]
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
@@ -3025,7 +3077,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (
       shouldCreateNewThreadInCurrentProject(
         event?.shiftKey ?? false,
-        scopeGroups.length,
+        openGroups.length,
         projectGroups.length,
       )
     ) {
@@ -3047,7 +3099,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
-    (shouldCreateNewThreadInCurrentProject(false, scopeGroups.length, projectGroups.length)
+    (shouldCreateNewThreadInCurrentProject(false, openGroups.length, projectGroups.length)
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
@@ -3061,6 +3113,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           <SidebarGroup className="z-[1]">
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
+              tagFilter={
+                <SidebarTagFilter
+                  tags={projectTags}
+                  groups={openGroups}
+                  filter={tagFilter}
+                  onFilterChange={setTagFilter}
+                  onManage={() => {
+                    if (isMobile) setOpenMobile(false);
+                    void router.navigate({ to: "/settings/projects" });
+                  }}
+                />
+              }
               projectScope={
                 <Combobox
                   items={projectScopeItems}
@@ -3232,6 +3296,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               )}
                             </ProjectScopeRowIcon>
                             <span className="min-w-0 truncate text-sm">{item.label}</span>
+                            {project && projectGroupTags(project).length > 0 ? (
+                              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                                <TagIcon
+                                  aria-hidden
+                                  className="mr-1 inline size-3 align-[-0.125em]"
+                                />
+                                {projectGroupTags(project).join(", ")}
+                              </span>
+                            ) : null}
                             {project && showProjectEnvironments ? (
                               <ProjectEnvironmentBadge
                                 group={project}
@@ -3290,7 +3363,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               showNewThreadInProjectHint={
                 !shouldCreateNewThreadInCurrentProject(
                   false,
-                  scopeGroups.length,
+                  openGroups.length,
                   projectGroups.length,
                 )
               }
@@ -3402,7 +3475,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             workingThreads.length +
             snoozedThreads.length ===
             0 &&
-          (settledCount === 0 || scopedProjectGroups.length > 0) ? (
+          (settledCount === 0 || scopedProjectGroups.length > 0 || tagFilter.length > 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -3436,6 +3509,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <button
                     type="button"
                     onClick={() => setProjectScopeKeys([])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <T>Show all projects</T>
+                  </button>
+                </>
+              ) : tagFilter.length > 0 ? (
+                <>
+                  <span>
+                    {gt("No active threads tagged {tags}", {
+                      tags: tagFilter.join(", "),
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTagFilter([])}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     <T>Show all projects</T>

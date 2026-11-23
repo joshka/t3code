@@ -2,10 +2,12 @@ import {
   AuthStandardClientScopes,
   CommandId,
   EnvironmentHttpCommonError,
+  PROJECT_TAG_MAX_LENGTH,
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectMutation,
   type ProjectSnapshot,
   ProjectId,
+  ProjectTag,
 } from "@t3tools/contracts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -154,6 +156,24 @@ export class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<Projec
   }
 }
 
+export class ProjectTagInvalidError extends Schema.TaggedError<ProjectTagInvalidError>()(
+  "ProjectTagInvalidError",
+  { tag: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `'${this.tag}' is not a valid tag. Tags are 1-${PROJECT_TAG_MAX_LENGTH} characters without commas.`;
+  }
+}
+
+export class ProjectTagNotFoundError extends Schema.TaggedError<ProjectTagNotFoundError>()(
+  "ProjectTagNotFoundError",
+  { tag: Schema.String },
+) {
+  override get message(): string {
+    return `No project is tagged '${this.tag}'.`;
+  }
+}
+
 export const ProjectCommandError = Schema.Union([
   ProjectCommandIdGenerationError,
   ProjectLiveServerDeclaredResponseError,
@@ -163,6 +183,8 @@ export const ProjectCommandError = Schema.Union([
   ProjectNotFoundError,
   ProjectAlreadyExistsError,
   ProjectTooManyTrackedFoldersError,
+  ProjectTagInvalidError,
+  ProjectTagNotFoundError,
 ]);
 export type ProjectCommandError = typeof ProjectCommandError.Type;
 
@@ -366,12 +388,35 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
   );
 });
 
+const encodeProjectList = Schema.encodeSync(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        id: ProjectId,
+        title: Schema.String,
+        workspaceRoot: Schema.String,
+        tags: Schema.Array(Schema.String),
+      }),
+    ),
+  ),
+);
+const decodeProjectTag = Schema.decodeEffect(ProjectTag);
+const parseProjectTag = Effect.fn("parseProjectTag")(function* (value: string) {
+  return yield* decodeProjectTag(value).pipe(
+    Effect.mapError((cause) => new ProjectTagInvalidError({ tag: value, cause })),
+  );
+});
+
 const projectAddCommand = Command.make("add", {
   ...projectLocationFlags,
   workspaceRoot: Argument.String("path").pipe(
     Argument.withDescription("Workspace root to add as a project."),
   ),
   title: Flag.String("title").pipe(Flag.withDescription("Optional project title."), Flag.optional),
+  tag: Flag.String("tag").pipe(
+    Flag.withDescription("A tag for the project. Repeat for more."),
+    Flag.atLeast(0),
+  ),
   track: Flag.String("track").pipe(
     Flag.withDescription(
       "A folder outside the path that the project also works in. Repositories inside the path are found on their own. Repeat for more.",
@@ -396,6 +441,7 @@ const projectAddCommand = Command.make("add", {
         const existingProject = snapshot.projects.find(
           (project) => project.deletedAt === null && project.workspaceRoot === workspaceRoot,
         );
+        const tags = yield* Effect.forEach(flags.tag, parseProjectTag);
         const path = yield* Path.Path;
         const home = yield* HostProcess.HomeDirectory;
         const named = flags.track
@@ -435,6 +481,7 @@ const projectAddCommand = Command.make("add", {
             archived: false,
             ...(title === undefined ? {} : { title }),
             ...(added.length === 0 ? {} : { trackedFolders: [...kept, ...added] }),
+            ...(tags.length === 0 ? {} : { addTags: tags }),
           });
           const unarchived = `Unarchived project ${existingProject.id} (${title ?? existingProject.title}) at ${workspaceRoot}.`;
           return added.length === 0
@@ -468,6 +515,7 @@ const projectAddCommand = Command.make("add", {
           title,
           workspaceRoot,
           ...(trackedFolders.length === 0 ? {} : { trackedFolders }),
+          ...(tags.length === 0 ? {} : { tags }),
         });
         const added = `Added project ${projectId} (${title}) at ${workspaceRoot}.`;
         if (trackedFolders.length > 0) {
@@ -559,7 +607,186 @@ const projectRenameCommand = Command.make("rename", {
   ),
 );
 
+type ProjectMutationInput = Parameters<Parameters<typeof runProjectMutation>[1]>[0];
+
+const projectTagChange = (change: "add" | "remove") =>
+  Command.make(change, {
+    ...projectLocationFlags,
+    project: Argument.String("project").pipe(
+      Argument.withDescription("Project id or workspace root."),
+    ),
+    tags: Argument.String("tag").pipe(
+      Argument.withDescription(change === "add" ? "Tags to add." : "Tags to remove."),
+      Argument.atLeast(1),
+    ),
+  }).pipe(
+    Command.withDescription(
+      change === "add" ? "Add tags to a project." : "Remove tags from a project.",
+    ),
+    Command.withHandler((flags) =>
+      runProjectMutation(
+        flags,
+        Effect.fn("projectTagMutation")(function* ({ snapshot, dispatch }: ProjectMutationInput) {
+          const tags = yield* Effect.forEach(flags.tags, parseProjectTag);
+          const project = yield* findActiveProjectTarget({ snapshot, identifier: flags.project });
+          yield* dispatch({
+            type: "project.update",
+            commandId: CommandId.make(yield* projectCommandUuid),
+            projectId: project.id,
+            ...(change === "add" ? { addTags: tags } : { removeTags: tags }),
+          });
+          return change === "add"
+            ? `Tagged ${project.title}: ${tags.join(", ")}.`
+            : `Removed from ${project.title}: ${tags.join(", ")}.`;
+        }),
+      ),
+    ),
+  );
+
+const projectTagListCommand = Command.make("list", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Show only this project's tags."),
+    Argument.optional,
+  ),
+}).pipe(
+  Command.withDescription("List tags and the projects that carry them."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectTagList")(function* ({ snapshot }: ProjectMutationInput) {
+        const only = Option.isSome(flags.project)
+          ? yield* findActiveProjectTarget({ snapshot, identifier: flags.project.value })
+          : undefined;
+        const projectsByTag = new Map<string, string[]>();
+        for (const project of snapshot.projects) {
+          if (project.deletedAt !== null || (only && only.id !== project.id)) continue;
+          for (const tag of project.tags ?? [])
+            projectsByTag.set(tag, [...(projectsByTag.get(tag) ?? []), project.title]);
+        }
+        if (projectsByTag.size === 0) return "No tags.";
+        const tags = [...projectsByTag].sort(([left], [right]) => left.localeCompare(right));
+        return tags
+          .map(([tag, titles]) => (only ? tag : `${tag}: ${titles.join(", ")}`))
+          .join("\n");
+      }),
+    ),
+  ),
+);
+
+/** A tag exists while a project carries it, so these edit every project that does. */
+const replaceTagEverywhere = Effect.fn("replaceTagEverywhere")(function* (
+  { snapshot, dispatch }: ProjectMutationInput,
+  tag: string,
+  replacement: string | undefined,
+) {
+  const tagged = snapshot.projects.filter(
+    (project) => project.deletedAt === null && project.tags?.includes(tag),
+  );
+  if (tagged.length === 0) return yield* new ProjectTagNotFoundError({ tag });
+  if (replacement === tag) return 0;
+  for (const project of tagged) {
+    yield* dispatch({
+      type: "project.update",
+      commandId: CommandId.make(yield* projectCommandUuid),
+      projectId: project.id,
+      removeTags: [tag],
+      ...(replacement === undefined ? {} : { addTags: [replacement] }),
+    });
+  }
+  return tagged.length;
+});
+
+const projectTagRenameCommand = Command.make("rename", {
+  ...projectLocationFlags,
+  tag: Argument.String("tag").pipe(Argument.withDescription("Tag to rename.")),
+  to: Argument.String("new-tag").pipe(
+    Argument.withDescription("New name. An existing tag absorbs this one."),
+  ),
+}).pipe(
+  Command.withDescription("Rename a tag on every project."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectTagRename")(function* (input: ProjectMutationInput) {
+        const tag = yield* parseProjectTag(flags.tag);
+        const to = yield* parseProjectTag(flags.to);
+        const count = yield* replaceTagEverywhere(input, tag, to);
+        return `Renamed ${tag} to ${to} on ${count} ${count === 1 ? "project" : "projects"}.`;
+      }),
+    ),
+  ),
+);
+
+const projectTagDeleteCommand = Command.make("delete", {
+  ...projectLocationFlags,
+  tag: Argument.String("tag").pipe(Argument.withDescription("Tag to delete.")),
+}).pipe(
+  Command.withDescription("Remove a tag from every project. Projects are kept."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectTagDelete")(function* (input: ProjectMutationInput) {
+        const tag = yield* parseProjectTag(flags.tag);
+        const count = yield* replaceTagEverywhere(input, tag, undefined);
+        return `Removed ${tag} from ${count} ${count === 1 ? "project" : "projects"}.`;
+      }),
+    ),
+  ),
+);
+
+const projectListCommand = Command.make("list", {
+  ...projectLocationFlags,
+  tag: Flag.String("tag").pipe(
+    Flag.withDescription("Only projects with this tag. Repeat to require every one."),
+    Flag.atLeast(0),
+  ),
+  json: Flag.Boolean("json").pipe(Flag.withDescription("Print JSON."), Flag.withDefault(false)),
+}).pipe(
+  Command.withDescription("List projects and their tags."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectList")(function* ({ snapshot }: ProjectMutationInput) {
+        const required = yield* Effect.forEach(flags.tag, parseProjectTag);
+        const listed = snapshot.projects
+          .filter(
+            (project) =>
+              project.deletedAt === null &&
+              required.every((tag) => project.tags?.includes(tag) === true),
+          )
+          .map(({ id, title, workspaceRoot, tags = [] }) => ({ id, title, workspaceRoot, tags }));
+        if (flags.json) return encodeProjectList(listed);
+        if (listed.length === 0) return "No projects.";
+        return listed
+          .map(
+            (project) =>
+              `${project.title}${project.tags.length === 0 ? "" : ` [${project.tags.join(", ")}]`}\n  ${project.id}  ${project.workspaceRoot}`,
+          )
+          .join("\n");
+      }),
+    ),
+  ),
+);
+
+const projectTagCommand = Command.make("tag").pipe(
+  Command.withDescription("Manage project tags."),
+  Command.withSubcommands([
+    projectTagListCommand,
+    projectTagChange("add"),
+    projectTagChange("remove"),
+    projectTagRenameCommand,
+    projectTagDeleteCommand,
+  ]),
+);
+
 export const projectCommand = Command.make("project").pipe(
   Command.withDescription("Manage projects."),
-  Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),
+  Command.withSubcommands([
+    projectListCommand,
+    projectAddCommand,
+    projectRemoveCommand,
+    projectRenameCommand,
+    projectTagCommand,
+  ]),
 );

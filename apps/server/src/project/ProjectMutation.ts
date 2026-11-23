@@ -27,6 +27,7 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
         ...(mutation.trackedFolders === undefined
           ? {}
           : { trackedFolders: mutation.trackedFolders }),
+        ...(mutation.tags === undefined ? {} : { tags: mutation.tags }),
       });
 
     case "project.update":
@@ -52,6 +53,9 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
         ...(mutation.untrackFolders === undefined
           ? {}
           : { untrackFolders: mutation.untrackFolders }),
+        ...(mutation.tags === undefined ? {} : { tags: mutation.tags }),
+        ...(mutation.addTags === undefined ? {} : { addTags: mutation.addTags }),
+        ...(mutation.removeTags === undefined ? {} : { removeTags: mutation.removeTags }),
         ...(mutation.pinned === undefined ? {} : { pinned: mutation.pinned }),
         ...(mutation.archived === undefined ? {} : { archived: mutation.archived }),
       });

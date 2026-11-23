@@ -71,6 +71,7 @@
   "cd03eb1b84271c02": "Agent",
   "bfe1a60f3f9c60fb": "Omgång {turn} · {what}",
   "dfdaa6255a416140": "Översikt över {turns, plural, one {{turns} senaste omgång} other {{turns} senaste omgångar}}, {textTurns, plural, =0 {ingen meddelandetext} one {meddelandetext från den senaste omgången} other {meddelandetext från de senaste {textTurns} omgångarna}}{truncated, select, yes {, förkortad för att få plats} other {}}",
+  "260c6b45f52d2f27": "Lägger till texten i dina meddelanden och agentens svar under {textTurns, plural, one {den senaste omgången} other {de senaste {textTurns} omgångarna}}.",
   "afac52a5cc2dc801": "Det gick inte att skicka ditt svar. Försök igen.",
   "79d776428f4d0650": "Filen kunde inte läsas in. Återanslut och försök igen.",
   "3ea34cbb1ca5ba9b": "Förhandsvisningen avbröts.",
@@ -1841,6 +1842,8 @@
   "3a0bf3d17f31584e": "Ny tråd i {project}",
   "4b4b64cc95acb8da": "Ny tråd i...",
   "3f581e98c86df72a": "Ny tråd utan projekt",
+  "3364346f40934e88": "Visa alla projekt",
+  "179d163277e09a71": "Show only {tag}",
   "e510d9a7b684fbfe": "Triagera ett ärende",
   "cce3d80a2ddf1125": "En agent undersöker ett problem i T3 Code och hjälper till att skapa ett ärende",
   "44e13c9deb30e03c": "Sök i aktuell tråd",
@@ -2564,6 +2567,7 @@
   "0b58e43fd858408a": "Inga aktiva trådar i {project}",
   "e3ed00af71363d39": "Inga trådar i de här projekten än",
   "981053bcf95b3d3f": "Inga trådar i {project} än",
+  "86f3769dfcc49357": "No active threads tagged {tags}",
   "151767f20fa67c48": "Fästa",
   "db8f17154d4f0cfa": "Aktiva",
   "9578dc3e84f82081": "Arbetar",
@@ -2615,6 +2619,9 @@
       "v": "v"
     }
   ],
+  "781cd14003d11c5a": "Remove tag {tag}",
+  "43db772ad3d00e65": "Add tags",
+  "27b63074340af6ae": "Add tag",
   "b4b98a0287c282e2": "Finns på en annan dator, så den här datorns agent kan inte läsa den. Ta bort den eller byt tillbaka för att skicka.",
   "5bbac0e5afeec779": "Aktuell tråd",
   "33c7e68fca089036": "Tråd, {title}",
@@ -2733,9 +2740,9 @@
   "db7b3a938c45e56c": "Uppdateringen {version} är redo att laddas ned",
   "9a951140b69ba740": "Laddar ned uppdatering ({percent} %)",
   "7fdece033260e9fb": "Laddar ned uppdatering",
+  "52e1d4a487c0cf4b": "Installationen av {version} misslyckades. Klicka för att försöka igen.",
   "09ef51903e99e876": "Uppdateringen har laddats ned. Klicka för att starta om och installera.",
   "d62631cab06d2b80": "Uppdateringen {version} har laddats ned. Klicka för att starta om och installera.",
-  "52e1d4a487c0cf4b": "Installationen av {version} misslyckades. Klicka för att försöka igen.",
   "78a04e0e625c0990": "Uppdateringen misslyckades",
   "c24de5eb69373a55": "Den här {build}-versionen ignorerar {track}-versioner. Granska uppdateringsspåret i Inställningar för att slutföra bytet.",
   "b02ae45a6109c93b": "Uppdaterad",
@@ -2818,7 +2825,6 @@
   "6dd1f458bcd6a2ea": "Genererar om…",
   "de30fdae5b3fea98": "Generera om titel",
   "dffd2e20f7ff5aa1": "Markera som oläst",
-  "3364346f40934e88": "Visa alla projekt",
   "666f3ac177c116b6": "Filtrera efter {project}",
   "1385e2d8bd696370": "Gör om till projekt",
   "fcf482cda9bf739f": "Beteende för automatisk markering som klar",
@@ -3638,7 +3644,6 @@
   "4e0710d19dfc2e7e": "Skicka den här rapporten till T3-teamet?",
   "87d0ae0723ba75d1": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
   "bf19826f81484328": "Ta med konversationen",
-  "260c6b45f52d2f27": "Lägger till texten i dina meddelanden och agentens svar under {textTurns, plural, one {den senaste omgången} other {de senaste {textTurns} omgångarna}}.",
   "ddb7e6f8ce99e657": "Bara den som kan köra agenter på den här datorn kan skicka eller avböja rapporten.",
   "03c1eb603c112f47": "Skicka inte",
   "653405e4ed498d9f": "Skicka",
@@ -8762,9 +8767,13 @@
   "ed83b25c71c98a20": "Välj en eller flera {scope} i {tracker} för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat.",
   "19c2d5e81ff8f89a": "{scope} i {tracker} för {project}",
   "68e061510b765772": "Inte kopplad",
+  "99d51127f573296b": "Ett konto till",
+  "8ec2c57414669b79": "Anslut en andra {tracker}-arbetsyta eller användare.",
+  "99963c0142e17f00": "För det nya {tracker}-kontot.",
   "a2d95d39d3398bda": "Autentiseringsuppgiften avvisades",
   "9eae463720500113": "Lagras på servern.",
   "b6e27ab2537ef874": "Skapa en",
+  "6d8e4ebc889bace9": "Lägg till konto",
   "13ef526271b0f5d4": "Rensa alla villkor",
   "d1938a629f039515": "Ta bort villkor",
   "84a605b241ce65b7": "Ta bort gruppen och dess villkor",
@@ -9254,6 +9263,13 @@
   "d2ad2df4c015f417": "Grupperingsregeln avgör hur varje utcheckning ansluter till projektgrupper i sidofältet. Om du ändrar den kan en utcheckning flyttas till ett annat projekt.",
   "0bdf6ae2117b6c23": "Hittar du inte en inställning? Behåll projektet valt ovan och gå till valfri annan inställningssida.",
   "3310e10f1efdc9bd": "Välj ikon",
+  "6cb8fee78591dacb": "Failed to update tags",
+  "ab5093cfaea3c0ae": "Tags",
+  "9c78013af0e34f72": "Contexts this project belongs to. Filter by them in the sidebar.",
+  "53fbdf6796aca344": "Failed to delete tag",
+  "2f12eeb22ab694d6": "Failed to rename tag",
+  "d866e35efe4db95e": "Rename tag {tag}",
+  "460e722513ef04f5": "Delete tag {tag}",
   "65ccf4f8e049003e": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",
   "067beea7d8f6e2c9": "Visa alla miljöer",
   "1bf6da50131340d4": "Accentfärgens nyans",
@@ -12055,6 +12071,12 @@
   "ef436cc0f1cee213": ", arbetar",
   "2c3bb8ccf6c38078": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
+  "316112fe745d25ca": "Manage tags",
+  "a19730511f9a3b4c": "Tags: {tags}",
+  "3435f41fce86211f": "Filter by tag",
+  "c7ba31fac8ce3618": "Search tags",
+  "2805d617315f0cf9": "Search tags...",
+  "c75e01e5485ac67b": "No matching tags.",
   "0f90824868d6c3af": "Ny tråd ({shortcut})",
   "201317aac48d4d9f": "Rensa trådsökningen",
   "bcda2ccaa871dc46": "Ny tråd i aktuellt projekt: Shift+klick ({shortcut})",
@@ -12611,6 +12633,16 @@
   "156ff7b625287a1e": "Dölj överhoppade",
   "69b985b97ab45e6b": "Visa överhoppade ({count})",
   "2400254d362de84d": "Läser in arbetsflödeskörningar…",
+  "cae5c3205c01d062": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "En arbetsflödesfil har ett problem."
+    },
+    " ",
+    "Den senaste versionen som gick att läsa in körs vidare."
+  ],
+  "ed8ce6ebc73dc12d": "Öppna filen",
   "145e1f7503ba3b2c": [
     "Den här miljön har ingen körning med den länken.",
     " ",
@@ -12636,16 +12668,6 @@
       "c": "Läs guiden"
     }
   ],
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "En arbetsflödesfil har ett problem."
-    },
-    " ",
-    "Den senaste versionen som gick att läsa in körs vidare."
-  ],
-  "ed8ce6ebc73dc12d": "Öppna filen",
   "5d8d278ff828102d": "Alla arbetsflöden",
   "39459da07479f482": "Agent",
   "7741243632056b81": "{step} · transkript",
@@ -12789,9 +12811,5 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
-  "99d51127f573296b": "Ett konto till",
-  "8ec2c57414669b79": "Anslut en andra {tracker}-arbetsyta eller användare.",
-  "99963c0142e17f00": "För det nya {tracker}-kontot.",
-  "6d8e4ebc889bace9": "Lägg till konto"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
 }

@@ -20,6 +20,7 @@ import {
   useProjects,
   useVisibleThreadShells,
 } from "../state/entities";
+import { useUiStateStore } from "../uiStateStore";
 import { useEnvironments } from "../state/environments";
 
 function ChatIndexRouteView() {
@@ -45,12 +46,16 @@ function IndexDraftLanding() {
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
+  const tagFilter = useUiStateStore((store) => store.sidebarTagFilter);
+  const recentProjects = sortScopedProjectsForSidebar(
+    projects.filter((project) => project.archivedAt == null),
+    threads,
+    "updated_at",
+  );
   const mostRecentProject =
-    sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
-      threads,
-      "updated_at",
-    )[0] ?? null;
+    recentProjects.find((project) => project.tags?.some((tag) => tagFilter.includes(tag))) ??
+    recentProjects[0] ??
+    null;
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index

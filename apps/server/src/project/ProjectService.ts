@@ -1,6 +1,7 @@
 import {
   CommandId,
   type OrchestrationProjectShell,
+  PROJECT_TAGS_MAX,
   PROJECT_TRACKED_FOLDERS_MAX,
   ProjectId,
   type Project,
@@ -144,6 +145,11 @@ export type ProjectServiceError =
   | ProjectInvalidError
   | ProjectOperationError;
 
+export interface ProjectTagUse {
+  readonly tag: string;
+  readonly projectIds: ReadonlyArray<ProjectId>;
+}
+
 export class ProjectService extends Context.Service<
   ProjectService,
   {
@@ -177,10 +183,19 @@ export class ProjectService extends Context.Service<
     readonly listPage: (input: {
       readonly cursor: number;
       readonly limit: number;
+      readonly tag?: string | undefined;
     }) => Effect.Effect<
       { readonly projects: ReadonlyArray<Project>; readonly nextCursor: number | null },
       ProjectOperationError
     >;
+    /** Tags in use on open projects. A tag exists while a project carries it. */
+    readonly listTags: Effect.Effect<ReadonlyArray<ProjectTagUse>, ProjectOperationError>;
+    /** Renames a tag on every project that has it, or removes it. Returns the projects changed. */
+    readonly replaceTag: (input: {
+      readonly commandId: CommandId;
+      readonly tag: string;
+      readonly replacement: string | null;
+    }) => Effect.Effect<ReadonlyArray<ProjectId>, ProjectServiceError>;
     readonly getShell: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<OrchestrationProjectShell>, ProjectOperationError>;
@@ -227,6 +242,7 @@ export const make = Effect.gen(function* () {
     projectIcon: row.projectIcon,
     scripts: row.scripts,
     trackedFolders: row.trackedFolders,
+    tags: row.tags,
     pinnedAt: row.pinnedAt,
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -534,6 +550,26 @@ export const make = Effect.gen(function* () {
     return Option.isNone(row) ? Option.none() : Option.some(yield* hydrate(row.value));
   });
 
+  const resolveTags = (input: ProjectUpdateInput, current: ReadonlyArray<string>) => {
+    if (input.tags === undefined && input.addTags === undefined && input.removeTags === undefined)
+      return Effect.undefined;
+    const removed = new Set(input.removeTags ?? []);
+    const tags = [
+      ...new Set([
+        ...(input.tags ?? current).filter((tag) => !removed.has(tag)),
+        ...(input.addTags ?? []),
+      ]),
+    ];
+    return tags.length > PROJECT_TAGS_MAX
+      ? Effect.fail(
+          new ProjectInvalidError({
+            projectId: input.projectId,
+            detail: `A project has at most ${PROJECT_TAGS_MAX} tags (got ${tags.length}).`,
+          }),
+        )
+      : Effect.succeed(tags);
+  };
+
   const create: ProjectService["Service"]["create"] = Effect.fn("ProjectService.create")(
     function* (input) {
       yield* rejectWslSharePath(input.projectId, input.workspaceRoot);
@@ -556,6 +592,7 @@ export const make = Effect.gen(function* () {
         workspaceRoot,
         ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
         trackedFolders,
+        ...(input.tags === undefined ? {} : { tags: [...new Set(input.tags)] }),
       });
       yield* projectEnrichment.invalidate([workspaceRoot]);
       return yield* readCommitted(input.projectId);
@@ -607,6 +644,8 @@ export const make = Effect.gen(function* () {
         command,
         Effect.fnUntraced(function* (current) {
           if (current === undefined || current.deletedAt !== null) return command;
+          const tags = yield* resolveTags(input, current.tags);
+          const tagged = tags === undefined ? command : { ...command, tags };
           const root = command.workspaceRoot ?? current.workspaceRoot;
           // Moving the project's folder re-checks the folders it keeps tracking.
           const untracked = new Set(
@@ -619,7 +658,7 @@ export const make = Effect.gen(function* () {
             tracking.length === 0 &&
             root === current.workspaceRoot
           )
-            return command;
+            return tagged;
           const listed: ReadonlyArray<ProjectTrackedFolder> =
             input.trackedFolders ?? current.trackedFolders;
           const kept = listed.filter(
@@ -637,7 +676,7 @@ export const make = Effect.gen(function* () {
             ],
             current.trackedFolders,
           );
-          return { ...command, trackedFolders };
+          return { ...tagged, trackedFolders };
         }),
       );
       if (workspaceRoot !== previousRoot || input.faviconPath !== undefined) {
@@ -830,8 +869,11 @@ export const make = Effect.gen(function* () {
   });
 
   const listPage: ProjectService["Service"]["listPage"] = Effect.fn("ProjectService.listPage")(
-    function* ({ cursor, limit }) {
-      const rows = (yield* listRows).filter((project) => project.deletedAt === null);
+    function* ({ cursor, limit, tag }) {
+      const rows = (yield* listRows).filter(
+        (project) =>
+          project.deletedAt === null && (tag === undefined || project.tags.includes(tag)),
+      );
       const projects = yield* Effect.forEach(
         rows.slice(cursor, cursor + limit),
         (row) =>
@@ -850,7 +892,39 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const listTags = Effect.gen(function* () {
+    const projectIdsByTag = new Map<string, Array<ProjectId>>();
+    for (const row of yield* listRows) {
+      if (row.deletedAt !== null) continue;
+      for (const tag of row.tags) {
+        projectIdsByTag.set(tag, [...(projectIdsByTag.get(tag) ?? []), row.projectId]);
+      }
+    }
+    return [...projectIdsByTag]
+      .map(([tag, projectIds]) => ({ tag, projectIds }))
+      .sort((left, right) => left.tag.localeCompare(right.tag));
+  }).pipe(Effect.withSpan("ProjectService.listTags"));
+
+  const replaceTag: ProjectService["Service"]["replaceTag"] = Effect.fn(
+    "ProjectService.replaceTag",
+  )(function* ({ commandId, tag, replacement }) {
+    const projectIds =
+      (yield* listTags).find((candidate) => candidate.tag === tag)?.projectIds ?? [];
+    if (tag === replacement) return [];
+    for (const projectId of projectIds) {
+      yield* update({
+        commandId: CommandId.make(`${commandId}:${projectId}`),
+        projectId,
+        removeTags: [tag],
+        ...(replacement === null ? {} : { addTags: [replacement] }),
+      });
+    }
+    return projectIds;
+  });
+
   return ProjectService.of({
+    listTags,
+    replaceTag,
     create,
     bootstrap,
     update,

@@ -64,6 +64,7 @@ export interface CreateProjectInput extends CommandMetadata {
   readonly defaultModelSelection?: ModelSelection | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+  readonly tags?: ReadonlyArray<string>;
 }
 
 export interface UpdateProjectInput extends CommandMetadata {
@@ -81,6 +82,10 @@ export interface UpdateProjectInput extends CommandMetadata {
   /** Added to, and removed by path from, the list as the server has it. */
   readonly trackFolders?: ReadonlyArray<ProjectTrackedFolder>;
   readonly untrackFolders?: ReadonlyArray<string>;
+  readonly tags?: ReadonlyArray<string>;
+  /** Applied to the list as the server has it. */
+  readonly addTags?: ReadonlyArray<string>;
+  readonly removeTags?: ReadonlyArray<string>;
   readonly pinned?: boolean;
   readonly archived?: boolean;
 }
@@ -416,6 +421,7 @@ const mutateProject = Effect.fn("EnvironmentCommands.mutateProject")(function* (
         readonly defaultModelSelection?: ModelSelection | null;
         readonly scripts?: ReadonlyArray<ProjectScript>;
         readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+        readonly tags?: ReadonlyArray<string>;
       }
     | {
         readonly type: "project.update";
@@ -426,8 +432,11 @@ const mutateProject = Effect.fn("EnvironmentCommands.mutateProject")(function* (
         readonly defaultModelSelection?: ModelSelection | null;
         readonly scripts?: ReadonlyArray<ProjectScript>;
         readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+        readonly tags?: ReadonlyArray<string>;
         readonly trackFolders?: ReadonlyArray<ProjectTrackedFolder>;
         readonly untrackFolders?: ReadonlyArray<string>;
+        readonly addTags?: ReadonlyArray<string>;
+        readonly removeTags?: ReadonlyArray<string>;
       }
     | {
         readonly type: "project.delete";
@@ -456,6 +465,7 @@ export const createProject = Effect.fn("EnvironmentCommands.createProject")(func
       : { defaultModelSelection: input.defaultModelSelection }),
     ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
     ...(input.trackedFolders === undefined ? {} : { trackedFolders: input.trackedFolders }),
+    ...(input.tags === undefined ? {} : { tags: input.tags }),
   });
 });
 
@@ -479,8 +489,11 @@ export const updateProject = Effect.fn("EnvironmentCommands.updateProject")(func
       : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
     ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
     ...(input.trackedFolders === undefined ? {} : { trackedFolders: input.trackedFolders }),
+    ...(input.tags === undefined ? {} : { tags: input.tags }),
     ...(input.trackFolders === undefined ? {} : { trackFolders: input.trackFolders }),
     ...(input.untrackFolders === undefined ? {} : { untrackFolders: input.untrackFolders }),
+    ...(input.addTags === undefined ? {} : { addTags: input.addTags }),
+    ...(input.removeTags === undefined ? {} : { removeTags: input.removeTags }),
     ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
     ...(input.archived === undefined ? {} : { archived: input.archived }),
   });

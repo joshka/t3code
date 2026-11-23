@@ -135,6 +135,29 @@ it.effect(
       yield* runCli(["project", "rename", workspaceRoot, "Beta", "--base-dir", baseDir]);
       assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Beta");
 
+      const tag = (...args: string[]) => runCli(["project", "tag", ...args, "--base-dir", baseDir]);
+      const tags = readProjects(baseDir).pipe(Effect.map(({ projects }) => projects[0]?.tags));
+      yield* tag("add", workspaceRoot, "Work", " infra ");
+      assert.deepEqual(yield* tags, ["work", "infra"]);
+      yield* tag("rename", "work", "Day Job");
+      assert.deepEqual(yield* tags, ["infra", "day job"]);
+      yield* tag("remove", workspaceRoot, "infra");
+      yield* tag("list");
+      yield* runCli(["project", "list", "--tag", "day job", "--json", "--base-dir", baseDir]);
+      assert.deepEqual(yield* tags, ["day job"]);
+      yield* tag("delete", "day job");
+      assert.deepEqual(yield* tags, []);
+      assert.equal(
+        String(yield* tag("delete", "day job").pipe(Effect.flip)).includes("No project is tagged"),
+        true,
+      );
+      assert.equal(
+        String(yield* tag("add", workspaceRoot, "a,b").pipe(Effect.flip)).includes(
+          "not a valid tag",
+        ),
+        true,
+      );
+
       yield* runCli(["project", "remove", added?.id ?? "", "--base-dir", baseDir]);
       assert.deepEqual((yield* readProjects(baseDir)).projects, []);
 

@@ -84,6 +84,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  TagIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -121,6 +122,12 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
+import { filterGroupsByTags } from "@t3tools/client-runtime/state/project-tags";
+import {
+  readNewProjectTags,
+  useApplyTagFilter,
+  useProjectTagFilter,
+} from "../hooks/useProjectTagFilter";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
@@ -597,6 +604,14 @@ function OpenCommandPaletteDialog(props: {
     ...targetProject,
     displayName: group.displayName,
   }));
+  const applyTagFilter = useApplyTagFilter(projectGroups);
+  const { tags: projectTags, filter: tagFilter } = useProjectTagFilter(projectGroups);
+  const contextGroupKeys = new Set(
+    filterGroupsByTags(projectGroups, tagFilter).map((group) => group.projectKey),
+  );
+  const contextPickerProjects = pickerProjects.filter((_, index) =>
+    contextGroupKeys.has(projectPickerEntries[index]!.group.projectKey),
+  );
   const projectGroupByTargetKey = new Map(
     projectPickerEntries.map(({ group, targetProject }) => [
       `${targetProject.environmentId}:${targetProject.id}`,
@@ -898,7 +913,7 @@ function OpenCommandPaletteDialog(props: {
           ? undefined
           : projectPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: contextPickerProjects.filter((project) => !isScratch(project)),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -1393,6 +1408,28 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
+    });
+  }
+
+  if (tagFilter.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:tag-filter:all",
+      searchTerms: ["tag", "context", "filter", "all projects", "clear"],
+      title: gt("Show all projects"),
+      icon: <TagIcon className={ITEM_ICON_CLASS} />,
+      run: async () => applyTagFilter([]),
+    });
+  }
+  for (const { tag } of projectTags) {
+    if (tagFilter.length === 1 && tagFilter[0] === tag) continue;
+    actionItems.push({
+      kind: "action",
+      value: `action:tag-filter:tag:${tag}`,
+      searchTerms: ["tag", "context", "filter", "switch", tag],
+      title: gt("Show only {tag}", { tag }),
+      icon: <TagIcon className={ITEM_ICON_CLASS} />,
+      run: async () => applyTagFilter([tag]),
     });
   }
 
@@ -2091,6 +2128,7 @@ function OpenCommandPaletteDialog(props: {
         workspaceRoot: cwd,
         createWorkspaceRootIfMissing: true,
         defaultModelSelection: null,
+        tags: readNewProjectTags(),
       },
     });
     if (createResult._tag === "Failure") {
@@ -2349,6 +2387,7 @@ function OpenCommandPaletteDialog(props: {
         createdAt: new Date().toISOString(),
         remoteUrl: addProjectCloneFlow.remoteUrl,
         destinationPath,
+        tags: readNewProjectTags(),
       },
     });
     setIsRemoteProjectCloning(false);

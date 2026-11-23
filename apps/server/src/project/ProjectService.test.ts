@@ -418,6 +418,24 @@ it.layer(layerTest)("ProjectService", (it) => {
         (yield* update("track", { trackFolders: tracked })).trackedFolders,
         tracked.toReversed(),
       );
+      // Tags apply the same way, and repeats collapse.
+      yield* update("tags", { tags: ["work", "infra", "work"] });
+      assert.deepEqual(
+        (yield* update("retag", { addTags: ["oss", "infra"], removeTags: ["work"] })).tags,
+        ["infra", "oss"],
+      );
+      assert.equal(
+        (yield* update("too-many", {
+          addTags: Array.from({ length: 19 }, (_, index) => `tag ${index}`),
+        }).pipe(Effect.flip))._tag,
+        "ProjectInvalidError",
+      );
+      yield* service.replaceTag({
+        commandId: CommandId.make("command:tags:merge"),
+        tag: "infra",
+        replacement: "oss",
+      });
+      assert.deepEqual(yield* service.listTags, [{ tag: "oss", projectIds: [projectId] }]);
       yield* update("reorder", { trackedFolders: tracked });
       // A folder already tracked may go missing; only one being added has to be there.
       yield* fileSystem.remove(`${work}/api`, { recursive: true });

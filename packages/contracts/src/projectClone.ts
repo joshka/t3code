@@ -7,6 +7,8 @@ import {
   SourceControlRepositoryInfo,
 } from "./sourceControl.ts";
 
+import { ProjectTags } from "./project.ts";
+
 export const PROJECT_CLONE_DETAIL_MAX_LENGTH = 200;
 export const PROJECT_CLONE_ERROR_MAX_LENGTH = 1000;
 
@@ -55,6 +57,7 @@ export const ProjectCloneStartInput = Schema.Struct({
   remoteUrl: Schema.optional(TrimmedNonEmptyString),
   destinationPath: TrimmedNonEmptyString,
   protocol: Schema.optional(SourceControlCloneProtocol),
+  tags: Schema.optional(ProjectTags),
 });
 export type ProjectCloneStartInput = typeof ProjectCloneStartInput.Type;
 

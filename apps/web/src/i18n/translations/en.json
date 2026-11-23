@@ -71,6 +71,7 @@
   "cd03eb1b84271c02": "Agent",
   "bfe1a60f3f9c60fb": "Turn {turn} · {what}",
   "dfdaa6255a416140": "Outline of {turns, plural, one {{turns} recent turn} other {{turns} recent turns}}, {textTurns, plural, =0 {no message text} one {message text of the last turn} other {message text of the last {textTurns} turns}}{truncated, select, yes {, shortened to fit} other {}}",
+  "260c6b45f52d2f27": "Adds the text of your messages and the agent's replies in the last {textTurns, plural, one {turn} other {{textTurns} turns}}.",
   "afac52a5cc2dc801": "Could not send your answer. Try again.",
   "79d776428f4d0650": "The file could not be loaded. Reconnect and try again.",
   "3ea34cbb1ca5ba9b": "Preview cancelled.",
@@ -1841,6 +1842,8 @@
   "3a0bf3d17f31584e": "New thread in {project}",
   "4b4b64cc95acb8da": "New thread in...",
   "3f581e98c86df72a": "New thread without a project",
+  "3364346f40934e88": "Show all projects",
+  "179d163277e09a71": "Show only {tag}",
   "e510d9a7b684fbfe": "Triage an issue",
   "cce3d80a2ddf1125": "An agent investigates a T3 Code problem and helps file an issue",
   "44e13c9deb30e03c": "Find in current thread",
@@ -2564,6 +2567,7 @@
   "0b58e43fd858408a": "No active threads in {project}",
   "e3ed00af71363d39": "No threads in these projects yet",
   "981053bcf95b3d3f": "No threads in {project} yet",
+  "86f3769dfcc49357": "No active threads tagged {tags}",
   "151767f20fa67c48": "Pinned",
   "db8f17154d4f0cfa": "Active",
   "9578dc3e84f82081": "Working",
@@ -2615,6 +2619,9 @@
       "v": "v"
     }
   ],
+  "781cd14003d11c5a": "Remove tag {tag}",
+  "43db772ad3d00e65": "Add tags",
+  "27b63074340af6ae": "Add tag",
   "b4b98a0287c282e2": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
   "5bbac0e5afeec779": "Current thread",
   "33c7e68fca089036": "Thread, {title}",
@@ -2733,9 +2740,9 @@
   "db7b3a938c45e56c": "Update {version} ready to download",
   "9a951140b69ba740": "Downloading update ({percent}%)",
   "7fdece033260e9fb": "Downloading update",
+  "52e1d4a487c0cf4b": "Install failed for {version}. Click to retry.",
   "09ef51903e99e876": "Update ready downloaded. Click to restart and install.",
   "d62631cab06d2b80": "Update {version} downloaded. Click to restart and install.",
-  "52e1d4a487c0cf4b": "Install failed for {version}. Click to retry.",
   "78a04e0e625c0990": "Update failed",
   "c24de5eb69373a55": "This {build} build ignores {track} releases. Review the update track in Settings to finish the switch.",
   "b02ae45a6109c93b": "Up to date",
@@ -2818,7 +2825,6 @@
   "6dd1f458bcd6a2ea": "Regenerating…",
   "de30fdae5b3fea98": "Regenerate title",
   "dffd2e20f7ff5aa1": "Mark unread",
-  "3364346f40934e88": "Show all projects",
   "666f3ac177c116b6": "Filter by {project}",
   "1385e2d8bd696370": "Turn into project",
   "fcf482cda9bf739f": "Auto-settle behavior",
@@ -3638,7 +3644,6 @@
   "4e0710d19dfc2e7e": "Send this report to the T3 team?",
   "87d0ae0723ba75d1": "This is everything that leaves your machine. Nothing is sent unless you press Send.",
   "bf19826f81484328": "Include the conversation",
-  "260c6b45f52d2f27": "Adds the text of your messages and the agent's replies in the last {textTurns, plural, one {turn} other {{textTurns} turns}}.",
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
   "03c1eb603c112f47": "Don't send",
   "653405e4ed498d9f": "Send",
@@ -8764,9 +8769,13 @@
   "ed83b25c71c98a20": "Pick one or more {tracker} {scope}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.",
   "19c2d5e81ff8f89a": "{tracker} {scope} for {project}",
   "68e061510b765772": "Not bound",
+  "99d51127f573296b": "Another account",
+  "8ec2c57414669b79": "Connect a second {tracker} workspace or user.",
+  "99963c0142e17f00": "For the new {tracker} account.",
   "a2d95d39d3398bda": "Credential rejected",
   "9eae463720500113": "Stored on the server.",
   "b6e27ab2537ef874": "Create one",
+  "6d8e4ebc889bace9": "Add account",
   "13ef526271b0f5d4": "Clear all conditions",
   "d1938a629f039515": "Remove condition",
   "84a605b241ce65b7": "Remove group and its conditions",
@@ -9256,6 +9265,13 @@
   "d2ad2df4c015f417": "Grouping rule decides how each checkout joins project groups in the sidebar. Changing it can move a checkout to a different project.",
   "0bdf6ae2117b6c23": "Can't find a setting? Keep this project picked above and hop to any other settings page.",
   "3310e10f1efdc9bd": "Choose icon",
+  "6cb8fee78591dacb": "Failed to update tags",
+  "ab5093cfaea3c0ae": "Tags",
+  "9c78013af0e34f72": "Contexts this project belongs to. Filter by them in the sidebar.",
+  "53fbdf6796aca344": "Failed to delete tag",
+  "2f12eeb22ab694d6": "Failed to rename tag",
+  "d866e35efe4db95e": "Rename tag {tag}",
+  "460e722513ef04f5": "Delete tag {tag}",
   "65ccf4f8e049003e": "Choose a project to manage its name, icon, checkouts and actions.",
   "067beea7d8f6e2c9": "Show all environments",
   "1bf6da50131340d4": "Accent color hue",
@@ -12057,6 +12073,12 @@
   "ef436cc0f1cee213": ", working",
   "2c3bb8ccf6c38078": "Dismiss provider update notice",
   "3cef7762c22f5fb1": "Dismiss until provider status changes",
+  "316112fe745d25ca": "Manage tags",
+  "a19730511f9a3b4c": "Tags: {tags}",
+  "3435f41fce86211f": "Filter by tag",
+  "c7ba31fac8ce3618": "Search tags",
+  "2805d617315f0cf9": "Search tags...",
+  "c75e01e5485ac67b": "No matching tags.",
   "0f90824868d6c3af": "New thread ({shortcut})",
   "201317aac48d4d9f": "Clear thread search",
   "bcda2ccaa871dc46": "New thread in current project: Shift+click ({shortcut})",
@@ -12613,6 +12635,16 @@
   "156ff7b625287a1e": "Hide skipped",
   "69b985b97ab45e6b": "Show {count} skipped",
   "2400254d362de84d": "Loading workflow runs…",
+  "cae5c3205c01d062": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "A workflow file has a problem."
+    },
+    " ",
+    "The last version that did keeps running."
+  ],
+  "ed8ce6ebc73dc12d": "Open the file",
   "145e1f7503ba3b2c": [
     "This environment has no run with that link.",
     " ",
@@ -12638,16 +12670,6 @@
       "c": "Read the guide"
     }
   ],
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "A workflow file has a problem."
-    },
-    " ",
-    "The last version that did keeps running."
-  ],
-  "ed8ce6ebc73dc12d": "Open the file",
   "5d8d278ff828102d": "All workflows",
   "39459da07479f482": "Agent",
   "7741243632056b81": "{step} · transcript",
@@ -12791,9 +12813,5 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide",
-  "99d51127f573296b": "Another account",
-  "8ec2c57414669b79": "Connect a second {tracker} workspace or user.",
-  "99963c0142e17f00": "For the new {tracker} account.",
-  "6d8e4ebc889bace9": "Add account"
+  "9e91e9a77b664e4e": "Could not start a review guide"
 }

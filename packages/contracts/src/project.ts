@@ -178,6 +178,31 @@ export const ReceivedProjectIcon = ForwardCompatibleUnion(projectIconMembers, "k
   ),
 );
 
+export const PROJECT_TAG_MAX_LENGTH = 32;
+export const PROJECT_TAGS_MAX = 20;
+
+/** Lowercase with single spaces and no leading `#`, so a tag is the same on every environment. */
+export function normalizeProjectTag(value: string): string {
+  return value
+    .trim()
+    .replace(/^#+\s*/, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+const StoredProjectTag = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(PROJECT_TAG_MAX_LENGTH),
+  // The CLI and tag inputs separate tags with commas.
+  Schema.isPattern(/^[^,\p{Cc}]+$/u),
+);
+export const ProjectTag = Schema.String.pipe(
+  Schema.decodeTo(
+    StoredProjectTag,
+    SchemaTransformation.transform({ decode: normalizeProjectTag, encode: (tag: string) => tag }),
+  ),
+);
+export const ProjectTags = Schema.Array(ProjectTag).check(Schema.isMaxLength(PROJECT_TAGS_MAX));
+
 export const Project = Schema.Struct({
   id: ProjectId,
   title: TrimmedNonEmptyString,
@@ -192,6 +217,8 @@ export const Project = Schema.Struct({
   scripts: Schema.Array(ProjectScript),
   // Absent from older servers; that means a single-folder project.
   trackedFolders: Schema.optional(ProjectTrackedFolders),
+  // Absent from older servers; that means untagged.
+  tags: Schema.optional(ProjectTags),
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   createdAt: IsoDateTime,
@@ -213,6 +240,7 @@ export const ProjectCreatePayload = Schema.Struct({
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
   trackedFolders: Schema.optional(ProjectAddedFolders),
+  tags: Schema.optional(ProjectTags),
 });
 export type ProjectCreatePayload = typeof ProjectCreatePayload.Type;
 
@@ -230,6 +258,9 @@ export const ProjectUpdatePayload = Schema.Struct({
       description: "Extra folders by absolute path. Replaces the whole list.",
     }),
   ),
+  tags: Schema.optional(ProjectTags.annotate({ description: "Replaces the whole list." })),
+  addTags: Schema.optional(ProjectTags),
+  removeTags: Schema.optional(ProjectTags),
   pinned: Schema.optional(Schema.Boolean),
   archived: Schema.optional(
     Schema.Boolean.annotate({
@@ -570,6 +601,7 @@ export type ProjectEnsureScratchResult = typeof ProjectEnsureScratchResult.Type;
 
 export const ProjectCreateNewInput = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  tags: Schema.optional(ProjectTags),
 });
 export type ProjectCreateNewInput = typeof ProjectCreateNewInput.Type;
 

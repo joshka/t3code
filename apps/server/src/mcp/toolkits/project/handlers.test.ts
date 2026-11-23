@@ -1287,3 +1287,78 @@ it.effect("a project update or create that is refused tells the agent why", () =
     expect(dropped.at(-1)?.result).toMatchObject({ code: "invalid_request" });
   }),
 );
+
+it.effect("reads and changes project tags for agents", () =>
+  Effect.gen(function* () {
+    const harness = clientLaunchHarness({ runtimeModeCeiling: "full-access", launched: [] });
+    const projectId = harness.projectId;
+    const calls: Array<unknown> = [];
+    const dependencies = Layer.merge(
+      harness.dependencies,
+      Layer.mergeAll(
+        Layer.mock(Project.ProjectService)({
+          listPage: (input) => {
+            calls.push(["list", input.tag]);
+            return Effect.succeed({ projects: [], nextCursor: null });
+          },
+          update: (input) => {
+            calls.push(["update", input.tags, input.addTags, input.removeTags]);
+            return Effect.fail(new Project.ProjectNotFoundError({ projectId }));
+          },
+          listTags: Effect.succeed([{ tag: "work", projectIds: [projectId] }]),
+          replaceTag: (input) => {
+            calls.push(["replace", input.tag, input.replacement]);
+            return Effect.succeed([projectId]);
+          },
+        }),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: "/code",
+          createNamedProject: (input) => {
+            calls.push(["create", input.name, input.tags]);
+            return Effect.fail(
+              new ManagedProjectFolders.NamedProjectCreateError({
+                workspaceRoot: "/code/api",
+                cause: "stop here",
+              }),
+            );
+          },
+        }),
+      ),
+    );
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const run = <A, E, R>(
+      result: Effect.Effect<Stream.Stream<{ readonly result: unknown }, A, R>, E, R>,
+    ) =>
+      result.pipe(
+        Stream.unwrap,
+        Stream.runCollect,
+        Effect.provide(dependencies),
+        Effect.map((events) => Array.from(events).at(-1)?.result),
+      );
+
+    yield* run(toolkit.handle("t3_project_list", { tag: " #Work " }));
+    yield* run(
+      toolkit.handle("t3_project_update", { projectId, addTags: ["#Infra"], removeTags: ["work"] }),
+    );
+    yield* run(toolkit.handle("t3_project_create", { title: "api", tags: ["work"] }));
+    expect(yield* run(toolkit.handle("t3_project_tag_list", {}))).toEqual({
+      tags: [{ tag: "work", projectIds: [projectId] }],
+    });
+    expect(
+      yield* run(toolkit.handle("t3_project_tag_replace", { tag: "work", to: "Day  Job" })),
+    ).toEqual({ projectIds: [projectId] });
+    yield* run(toolkit.handle("t3_project_tag_replace", { tag: "day job", to: null }));
+
+    expect(calls).toEqual([
+      ["list", "work"],
+      ["update", undefined, ["infra"], ["work"]],
+      ["create", "api", ["work"]],
+      ["replace", "work", "day job"],
+      ["replace", "day job", null],
+    ]);
+  }),
+);

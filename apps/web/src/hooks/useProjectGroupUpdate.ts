@@ -25,6 +25,8 @@ export type ProjectGroupUpdate = Partial<{
   projectIcon: ProjectIconOverride | null;
   pinned: boolean;
   archived: boolean;
+  addTags: ReadonlyArray<string>;
+  removeTags: ReadonlyArray<string>;
 }>;
 
 type ProjectGroupMember = Pick<
@@ -107,7 +109,14 @@ export function useProjectGroupUpdate() {
         true,
     );
 
-  return { updateProjectGroup, canOrganizeProjectGroup };
+  /** Older servers drop tags. */
+  const canTagProjectGroup = (members: ReadonlyArray<ProjectGroupMember>) =>
+    members.every(
+      (member) =>
+        serverConfigs.get(member.environmentId)?.environment.capabilities.projectTags === true,
+    );
+
+  return { updateProjectGroup, canOrganizeProjectGroup, canTagProjectGroup };
 }
 
 /** Pin state for a project group, shared by every list that can pin or unpin a project. */

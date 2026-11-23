@@ -78,6 +78,7 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
   useThreadShells: () => [],
+  useQuietThreadShells: () => [],
   useServerConfigs: (() =>
     new Map(
       environments.map((environment) => [environment.environmentId, environment.serverConfig]),
@@ -137,6 +138,7 @@ import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
+import { useUiStateStore } from "../../uiStateStore";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
@@ -154,7 +156,10 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
   serverConfig: {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     settings: DEFAULT_SERVER_SETTINGS,
-    environment: { platform: { machine: "server" }, capabilities: { projectOrganization: true } },
+    environment: {
+      platform: { machine: "server" },
+      capabilities: { projectOrganization: true, projectTags: true },
+    },
   },
 }));
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
@@ -180,6 +185,7 @@ function deferred<T>() {
 
 function setup() {
   vi.clearAllMocks();
+  useUiStateStore.setState({ sidebarTagFilter: [] });
   state.sessions.clear();
   for (const id of [primaryId, remoteId])
     state.sessions.set(id, Atom.make<SessionResult>(writable()).pipe(Atom.keepAlive));
@@ -347,6 +353,66 @@ describe("project organization", () => {
       [primaryId, true],
       [remoteId, true],
     ]);
+  });
+});
+
+describe("project tags", () => {
+  const updates = () =>
+    state.update.mock.calls.map(([{ environmentId, input }]) => {
+      const { projectId: _projectId, ...change } = input;
+      return [environmentId, change];
+    });
+
+  it("adds and removes a tag on every checkout", async () => {
+    setup();
+    state.projects = state.projects.map((project) => ({ ...project, tags: ["work"] }));
+    await using _screen = await mountPanel();
+    await userEvent.fill(page.getByRole("combobox", { name: "Add tags" }), " #Infra, work");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(updates()).toEqual([
+        [primaryId, { addTags: ["infra"] }],
+        [remoteId, { addTags: ["infra"] }],
+      ]),
+    );
+    state.update.mockClear();
+    await userEvent.click(page.getByRole("button", { name: "Remove tag work" }));
+    await vi.waitFor(() =>
+      expect(updates()).toEqual([
+        [primaryId, { removeTags: ["work"] }],
+        [remoteId, { removeTags: ["work"] }],
+      ]),
+    );
+  });
+
+  it("is read-only without project access on every checkout", async () => {
+    setup();
+    state.projects = state.projects.map((project) => ({ ...project, tags: ["work"] }));
+    await grant(remoteId, AsyncResult.success(session([])));
+    await using _screen = await mountPanel();
+    await expect.element(page.getByRole("combobox", { name: "Add tags" })).toBeDisabled();
+    await expect
+      .element(page.getByRole("button", { name: "Remove tag work" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("renames and deletes a tag only where it is used, and keeps the filter on it", async () => {
+    setup();
+    useUiStateStore.setState({ sidebarTagFilter: ["work"] });
+    state.projects = state.projects.map((project) => ({
+      ...project,
+      tags: project.environmentId === primaryId ? ["work"] : ["home"],
+    }));
+    await using _screen = await mountSettings({});
+    await userEvent.fill(page.getByRole("textbox", { name: "Rename tag work" }), "#Job");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(updates()).toEqual([[primaryId, { removeTags: ["work"], addTags: ["job"] }]]),
+    );
+    await vi.waitFor(() => expect(useUiStateStore.getState().sidebarTagFilter).toEqual(["job"]));
+    state.update.mockClear();
+    await userEvent.click(page.getByRole("button", { name: "Delete tag home" }));
+    await vi.waitFor(() => expect(updates()).toEqual([[remoteId, { removeTags: ["home"] }]]));
   });
 });
 

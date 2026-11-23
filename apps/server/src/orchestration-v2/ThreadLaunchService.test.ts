@@ -101,6 +101,7 @@ const project = {
   defaultThreadEnvMode: null,
   scripts: [],
   trackedFolders: [],
+  tags: [],
   pinnedAt: null,
   archivedAt: null,
   createdAt: "2026-06-20T00:00:00.000Z",
@@ -216,6 +217,8 @@ function makeHarness(options: HarnessOptions = {}) {
       bootstrap: () => Effect.die("unused"),
       update: () => Effect.die("unused"),
       delete: () => Effect.die("unused"),
+      listTags: Effect.succeed([]),
+      replaceTag: () => Effect.succeed([]),
       listPage: () => Effect.die("unused"),
       getById: (id) =>
         Effect.succeed(
@@ -314,6 +317,7 @@ function makeHarness(options: HarnessOptions = {}) {
               projectIcon: null,
               scripts: project.scripts,
               trackedFolders: [],
+              tags: [],
               pinnedAt: null,
               archivedAt: null,
               createdAt: project.createdAt,

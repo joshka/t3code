@@ -25,6 +25,7 @@ export interface ProjectCreateCommand {
   readonly workspaceRoot: string;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+  readonly tags?: ReadonlyArray<string>;
 }
 
 export interface ProjectMetaUpdateCommand {
@@ -40,6 +41,7 @@ export interface ProjectMetaUpdateCommand {
   readonly projectIcon?: ProjectIconOverride | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+  readonly tags?: ReadonlyArray<string>;
   readonly pinned?: boolean;
   readonly archived?: boolean;
 }
@@ -169,6 +171,9 @@ export function planProjectCommand(input: {
           ...(command.trackedFolders === undefined || command.trackedFolders.length === 0
             ? {}
             : { trackedFolders: command.trackedFolders }),
+          ...(command.tags === undefined || command.tags.length === 0
+            ? {}
+            : { tags: command.tags }),
           createdAt: occurredAt,
           updatedAt: occurredAt,
         },
@@ -219,6 +224,7 @@ export function planProjectCommand(input: {
           ...(command.trackedFolders === undefined
             ? {}
             : { trackedFolders: command.trackedFolders }),
+          ...(command.tags === undefined ? {} : { tags: command.tags }),
           // Repeating a pin or archive keeps the original time.
           ...(command.pinned === undefined
             ? {}

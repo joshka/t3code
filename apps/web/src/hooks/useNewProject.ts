@@ -1,3 +1,4 @@
+import { readNewProjectTags } from "./useProjectTagFilter";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   getNewProjectRepository,
@@ -80,7 +81,7 @@ export function useNewProject() {
   }): Promise<boolean> => {
     const result = await createNew({
       environmentId: input.environmentId,
-      input: { name: input.name },
+      input: { name: input.name, tags: readNewProjectTags() },
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

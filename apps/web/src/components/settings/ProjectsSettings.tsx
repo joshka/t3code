@@ -4,6 +4,7 @@ import { LayersIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
+import { ProjectTagsOverview } from "./ProjectTagsSetting";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsPageContainer } from "./settingsLayout";
@@ -48,9 +49,12 @@ export function ProjectsSettings() {
       ) : unavailable ? (
         unavailable
       ) : (
-        <SettingsScopeNotice target="project">
-          {gt("Choose a project to manage its name, icon, checkouts and actions.")}
-        </SettingsScopeNotice>
+        <SettingsPageContainer className="gap-6">
+          <ProjectTagsOverview />
+          <SettingsScopeNotice inline target="project">
+            {gt("Choose a project to manage its name, icon, checkouts and actions.")}
+          </SettingsScopeNotice>
+        </SettingsPageContainer>
       )}
     </div>
   );

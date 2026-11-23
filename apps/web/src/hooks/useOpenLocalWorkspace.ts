@@ -1,3 +1,4 @@
+import { readNewProjectTags } from "./useProjectTagFilter";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   findProjectByPath,
@@ -68,6 +69,7 @@ export function useOpenLocalWorkspace() {
             workspaceRoot,
             createWorkspaceRootIfMissing: false,
             defaultModelSelection: null,
+            tags: readNewProjectTags(),
           },
         });
         if (result._tag === "Failure") {

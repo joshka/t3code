@@ -54,6 +54,7 @@ import {
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
+import { ProjectTagsSetting } from "./ProjectTagsSetting";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import {
   defaultProjectIcon,
@@ -642,6 +643,7 @@ function ProjectDetail({
               </div>
             }
           />
+          <ProjectTagsSetting members={group.memberProjects} disabled={!canEditGroup} />
           {canOrganize ? (
             <>
               <SettingsRow

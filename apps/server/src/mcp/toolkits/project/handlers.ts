@@ -506,7 +506,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       const projects = yield* access;
       // Identities are resolved: linked environments find this side's project by repository.
       const page = yield* projects
-        .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
+        .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20, tag: input.tag })
         .pipe(Effect.mapError(unavailable));
       return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
     }),
@@ -538,18 +538,20 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
               message:
-                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
+                "A project started from its title takes only a title and tags; set scripts or defaultModelSelection afterwards with t3_project_update.",
             });
           const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-          const created = yield* folders.createNamedProject({ name: input.title }).pipe(
-            Effect.mapError(
-              (error) =>
-                new OrchestratorMcpFailure({
-                  code: "orchestration_error",
-                  message: error.message,
-                }),
-            ),
-          );
+          const created = yield* folders
+            .createNamedProject({ name: input.title, tags: input.tags })
+            .pipe(
+              Effect.mapError(
+                (error) =>
+                  new OrchestratorMcpFailure({
+                    code: "orchestration_error",
+                    message: error.message,
+                  }),
+              ),
+            );
           const project = yield* projects
             .getById(created.projectId)
             .pipe(
@@ -604,6 +606,21 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         type: "project.delete",
         commandId: yield* newCommandId(),
       }).pipe(Effect.mapError(projectFailure));
+    }),
+  ),
+  t3_project_tag_list: McpToolAccess.reads(() =>
+    Effect.gen(function* () {
+      const projects = yield* access;
+      return { tags: yield* projects.listTags.pipe(Effect.mapError(unavailable)) };
+    }),
+  ),
+  t3_project_tag_replace: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const projects = yield* Project.ProjectService;
+      const projectIds = yield* projects
+        .replaceTag({ commandId: yield* newCommandId(), tag: input.tag, replacement: input.to })
+        .pipe(Effect.mapError(projectFailure));
+      return { projectIds };
     }),
   ),
   t3_project_clone: McpToolAccess.writesEnvironment(

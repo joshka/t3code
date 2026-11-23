@@ -16,6 +16,7 @@ import {
   ProjectCreatePayload,
   ProjectUpdatePayload,
   ProjectId,
+  ProjectTag,
   OrchestratorMcpClientRequestId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -59,6 +60,7 @@ const ProjectListTool = Tool.make("t3_project_list", {
     environmentId: OrchestratorMcpEnvironmentTarget,
     cursor: Schema.optional(NonNegativeInt),
     limit: Schema.optional(clampedPositiveInt(100)),
+    tag: Schema.optional(ProjectTag),
   }),
   success: Schema.Struct({
     projects: Schema.Array(Project),
@@ -111,6 +113,27 @@ const ProjectDeleteTool = Tool.make("t3_project_delete", {
     ProjectCloneTracker.ProjectCloneTracker,
     ManagedProjectFolders.ManagedProjectFolders,
   ],
+}).annotate(Tool.Destructive, true);
+const ProjectTagListTool = Tool.make("t3_project_tag_list", {
+  ...shared,
+  description: "List project tags in use and their projects.",
+  parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
+  success: Schema.Struct({
+    tags: Schema.Array(Schema.Struct({ tag: Schema.String, projectIds: Schema.Array(ProjectId) })),
+  }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+const ProjectTagReplaceTool = Tool.make("t3_project_tag_replace", {
+  ...shared,
+  description:
+    "Rename a tag on every project, merging into an existing one, or remove it everywhere with `to: null`. Tag one project with `t3_project_update`.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    tag: ProjectTag,
+    to: Schema.NullOr(ProjectTag),
+  }),
+  success: Schema.Struct({ projectIds: Schema.Array(ProjectId) }),
 }).annotate(Tool.Destructive, true);
 const ProjectCloneTool = Tool.make("t3_project_clone", {
   ...shared,
@@ -201,4 +224,6 @@ export const ProjectToolkit = Toolkit.make(
   ProjectUpdateTool,
   ProjectDeleteTool,
   ProjectCloneTool,
+  ProjectTagListTool,
+  ProjectTagReplaceTool,
 );
