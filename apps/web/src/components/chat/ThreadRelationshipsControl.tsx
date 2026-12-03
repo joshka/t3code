@@ -957,7 +957,9 @@ export function ThreadRelationshipsPanel(props: {
     const hint = relationshipHint(edge, props.threadId, isSideChat, m);
     const openProps =
       isSideChat || (isSubagent && !isParent)
-        ? trigger((intent) => openSideThreadRow(threadId, intent))
+        ? trigger((intent) => openSideThreadRow(threadId, intent), {
+            copy: { threadRef: scopeThreadRef(props.environmentId, threadId), title: threadTitle },
+          })
         : { onClick: () => openThread(threadId) };
     const RelationshipPopup = agent ? ThreadHoverCardPopup : TooltipPopup;
     const relationshipTooltip = agent ? (
@@ -1040,6 +1042,7 @@ export function ThreadRelationshipsPanel(props: {
       return (
         <ThreadLineageWorkflowRow
           key={threadId}
+          environmentId={props.environmentId}
           group={workflowGroup}
           providerInstanceId={agent.providerInstanceId}
           provider={provider}

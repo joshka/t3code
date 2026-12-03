@@ -939,3 +939,51 @@ it("updates the lineage row icon, badge, and hover card when a delegated child s
     expect(popup?.querySelector('svg[viewBox="0 0 128 128"] image')).not.toBeNull();
   });
 });
+
+it("copies a subagent's thread ID from its row's context menu", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const childId = ThreadId.make("thread:subagent:5790d0ffdb93b91c");
+  state.projection = {
+    ...projection,
+    subagents: [
+      {
+        id: NodeId.make("agent"),
+        threadId: projection.thread.id,
+        runId: null,
+        parentNodeId: NodeId.make("parent"),
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: "codex",
+        providerInstanceId: projection.thread.providerInstanceId,
+        providerThreadId: null,
+        childThreadId: childId,
+        nativeTaskRef: null,
+        prompt: "Inspect the change",
+        title: "Flagged child",
+        model: null,
+        status: "completed",
+        result: null,
+        startedAt: null,
+        completedAt: projection.thread.updatedAt,
+        updatedAt: projection.thread.updatedAt,
+      },
+    ],
+  };
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  await using screen = await render(
+    <ThreadRelationshipsPanel
+      environmentId={EnvironmentId.make("local")}
+      threadId={projection.thread.id}
+      showLineage
+      showSideChats
+    />,
+  );
+  await screen.getByRole("button", { name: /Previous agents/ }).click();
+  await screen.getByRole("button", { name: /Flagged child/ }).click({ button: "right" });
+  await expect.element(page.getByRole("menuitem", { name: "Open in side panel" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Open in main view" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Copy thread ID" }).click();
+  await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(childId));
+  writeText.mockRestore();
+});
